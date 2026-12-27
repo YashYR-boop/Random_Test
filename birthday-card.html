@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Happy Birthday!</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px 16px;
+            font-family: Georgia, serif;
+            background: #0f1b33;
+            text-align: center;
+            overflow-x: hidden; /* glows must not cause sideways scrolling */
+        }
+
+        .card-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            perspective: 1200px; /* 3D depth */
+        }
+
+        /* Glowing circles sit behind the card, outside its 3D transform */
+        .card-container::before,
+        .card-container::after {
+            content: "";
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: #e0b84c;
+            animation: glow 6s ease-in-out infinite;
+        }
+        .card-container::before { top: -70px; left: -70px; }
+        .card-container::after  { bottom: -70px; right: -70px; animation-delay: -3s; }
+
+        .card {
+            position: relative;
+            z-index: 1;
+            padding: clamp(24px, 7vw, 48px);
+            background: #fdf8ec;
+            border: 2px solid #d4a93a;
+            border-radius: 25px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+            transform-origin: left; /* opens like a book */
+            animation: openBook 1.6s cubic-bezier(.2, .8, .3, 1) both;
+        }
+
+        h1 {
+            margin: 0 0 20px;
+            font-size: clamp(2rem, 8vw, 3rem);
+            color: #9a6b00;
+            text-shadow: 0 0 12px rgba(212, 169, 58, 0.35);
+        }
+
+        p {
+            margin: 0;
+            font-size: 1.25rem;
+            line-height: 1.6;
+            color: #4a4a4a;
+        }
+
+        .magic-stars {
+            margin: 24px 0;
+            font-size: 40px;
+        }
+        .magic-stars span {
+            display: inline-block;
+            animation: twinkle 1.8s ease-in-out infinite;
+        }
+        .magic-stars span:nth-child(2) { animation-delay: .6s; }
+        .magic-stars span:nth-child(3) { animation-delay: 1.2s; }
+
+        /* Cake with candles */
+        .cake { width: 220px; max-width: 100%; margin: 0 auto 16px; }
+        .candles {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 28px;
+            height: 72px;
+        }
+        .candle {
+            position: relative;
+            width: 12px;
+            height: 44px;
+            padding: 0;
+            border: 0;
+            cursor: pointer;
+            background: repeating-linear-gradient(45deg, #1f3a6e 0 6px, #fff 6px 12px);
+        }
+        .candle::after { /* the flame */
+            content: "";
+            position: absolute;
+            bottom: 46px;
+            left: -2px;
+            width: 16px;
+            height: 24px;
+            border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+            background: #ffc233;
+            box-shadow: 0 0 20px 6px rgba(255, 150, 30, 0.55);
+            animation: flicker .5s infinite alternate;
+        }
+        .candle.out::after { display: none; }
+        .cake-top {
+            width: 170px;
+            height: 50px;
+            margin: 0 auto;
+            background: #2c4a86;
+            border-radius: 14px 14px 0 0;
+            border-bottom: 10px dotted #e0b84c;
+        }
+        .cake-base {
+            height: 64px;
+            background: #1f3a6e;
+            border-top: 12px solid #e0b84c;
+            border-radius: 14px 14px 4px 4px;
+        }
+        #hint { margin-bottom: 24px; font-size: 1rem; }
+        #play {
+            margin-bottom: 24px;
+            padding: 12px 24px;
+            font: bold 1rem Georgia, serif;
+            color: #fff;
+            background: #1f3a6e;
+            border: 0;
+            border-radius: 99px;
+            cursor: pointer;
+        }
+        /* Scratch to reveal */
+        .scratch {
+            position: relative;
+            min-height: 120px;
+            margin: 0 0 24px;
+            display: grid;
+            place-items: center;
+            padding: 16px;
+            background: #fff;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        #cover {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none; /* scratch without scrolling the page */
+            transition: opacity .6s;
+        }
+        #cover.done { opacity: 0; pointer-events: none; }
+        /* Balloons */
+        .balloon {
+            position: fixed;
+            top: 100%;
+            width: 46px;
+            height: 58px;
+            border-radius: 50%;
+            z-index: 3;
+            pointer-events: none;
+            animation: rise linear forwards;
+        }
+        .balloon::after { /* string */
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            width: 1px;
+            height: 60px;
+            background: #aab;
+        }
+        #confetti {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .signature {
+            font-style: italic;
+            color: #4a5470;
+        }
+
+        /* One shared fade-in; only the delay changes */
+        .fade {
+            animation: fadeIn 1.2s ease both;
+            animation-delay: var(--delay);
+        }
+
+        @keyframes openBook {
+            from { transform: rotateY(90deg); }
+            to   { transform: rotateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes glow {
+            0%, 100% { opacity: .5; transform: scale(1); }
+            50%      { opacity: 1;  transform: scale(1.2); }
+        }
+        @keyframes rise {
+            to { transform: translate(30px, calc(-100vh - 180px)); }
+        }
+        @keyframes flicker {
+            to { transform: scale(.85, 1.1) rotate(4deg); }
+        }
+        @keyframes twinkle {
+            0%, 100% { transform: scale(1) rotate(0); }
+            50%      { transform: scale(1.3) rotate(15deg); }
+        }
+
+        /* Respect people who turn animations off */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <main class="card-container">
+        <div class="card">
+            <h1 class="fade" style="--delay: .8s">✨ Happy Birthday! ✨</h1>
+            <p class="fade" style="--delay: 1.3s">I'm glad we became friends. Hope you have an awesome day and a great year ahead.</p>
+            <div class="magic-stars fade" style="--delay: 1.8s" aria-hidden="true">
+                <span>⭐️</span> <span>✨</span> <span>🌟</span>
+            </div>
+            <div class="fade" style="--delay: 2s">
+                <div class="cake">
+                    <div class="candles">
+                        <button class="candle" aria-label="Blow out candle 1"></button>
+                        <button class="candle" aria-label="Blow out candle 2"></button>
+                        <button class="candle" aria-label="Blow out candle 3"></button>
+                    </div>
+                    <div class="cake-top"></div>
+                    <div class="cake-base"></div>
+                </div>
+                <p id="hint" aria-live="polite">Make a wish, then tap each candle.</p>
+                <button id="play">🎵 Play the birthday tune</button>
+            </div>
+            <div class="scratch">
+                <p>🍕 This card is good for one free pizza.</p>
+                <canvas id="cover" tabindex="0" role="button" aria-label="Scratch, or press Enter, to reveal your secret message"></canvas>
+            </div>
+            <p class="signature fade" style="--delay: 2.3s">Cheers, Vinc</p>
+        </div>
+    </main>
+    <canvas id="confetti"></canvas>
+
+    <script>
+        const canvas = document.getElementById("confetti");
+        const ctx = canvas.getContext("2d");
+        const candles = document.querySelectorAll(".candle");
+        let bits = [];
+
+        function burst() {
+            canvas.width = innerWidth;
+            canvas.height = innerHeight;
+            const colors = ["#e0b84c", "#f4d47c", "#4d7cd6", "#ffffff"];
+            bits = Array.from({ length: 160 }, () => ({
+                x: Math.random() * canvas.width,
+                y: -Math.random() * canvas.height,
+                speed: 2 + Math.random() * 3,
+                color: colors[Math.random() * 4 | 0]
+            }));
+            requestAnimationFrame(fall);
+        }
+
+        function fall() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (const b of bits) {
+                b.y += b.speed;
+                b.x += Math.sin(b.y / 30);
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, 7, 11);
+            }
+            bits = bits.filter(b => b.y < canvas.height);
+            if (bits.length) requestAnimationFrame(fall);
+        }
+
+        // Birthday tune: [frequency in Hz, length in beats]
+        const G = 392, A = 440, B = 494, C = 523, D = 587, E = 659, F = 698, G2 = 784;
+        const tune = [
+            [G, .75], [G, .25], [A, 1], [G, 1], [C, 1], [B, 2],
+            [G, .75], [G, .25], [A, 1], [G, 1], [D, 1], [C, 2],
+            [G, .75], [G, .25], [G2, 1], [E, 1], [C, 1], [B, 1], [A, 2],
+            [F, .75], [F, .25], [E, 1], [C, 1], [D, 1], [C, 2]
+        ];
+        let audio, playingUntil = 0;
+
+        function releaseBalloons() {
+            const colors = ["#e0b84c", "#f4d47c", "#4d7cd6", "#2ec4b6", "#8fb3ff"];
+            for (let i = 0; i < 18; i++) {
+                const balloon = document.createElement("div");
+                balloon.className = "balloon";
+                balloon.style.left = Math.random() * 85 + "vw";
+                balloon.style.background = colors[i % colors.length];
+                balloon.style.animationDuration = 5 + Math.random() * 4 + "s";
+                balloon.style.animationDelay = Math.random() * 5 + "s";
+                balloon.addEventListener("animationend", () => balloon.remove());
+                document.body.appendChild(balloon);
+            }
+        }
+
+        document.getElementById("play").addEventListener("click", () => {
+            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+            audio.resume();
+            if (audio.currentTime < playingUntil) return; // already playing
+            releaseBalloons();
+
+            let time = audio.currentTime + .05;
+            for (const [frequency, beats] of tune) {
+                const note = audio.createOscillator();
+                const volume = audio.createGain();
+                const length = beats * .45;
+                note.type = "triangle";
+                note.frequency.value = frequency;
+                volume.gain.setValueAtTime(.25, time);
+                volume.gain.exponentialRampToValueAtTime(.001, time + length);
+                note.connect(volume).connect(audio.destination);
+                note.start(time);
+                note.stop(time + length);
+                time += length;
+            }
+            playingUntil = time;
+        });
+
+        // Scratch card
+        const cover = document.getElementById("cover");
+        const paint = cover.getContext("2d");
+        cover.width = cover.offsetWidth;
+        cover.height = cover.offsetHeight;
+
+        // Draw the silver layer
+        paint.fillStyle = "#b9b4c7";
+        paint.fillRect(0, 0, cover.width, cover.height);
+        paint.fillStyle = "#3d2b4f";
+        paint.font = "bold 18px Georgia, serif";
+        paint.textAlign = "center";
+        paint.textBaseline = "middle";
+        paint.fillText("✨ Scratch here ✨", cover.width / 2, cover.height / 2);
+
+        function scratch(event) {
+            const x = event.offsetX * cover.width / cover.clientWidth;
+            const y = event.offsetY * cover.height / cover.clientHeight;
+            paint.globalCompositeOperation = "destination-out"; // erase
+            paint.beginPath();
+            paint.arc(x, y, 22, 0, Math.PI * 2);
+            paint.fill();
+        }
+
+        // Show everything once about half is scratched
+        function checkProgress() {
+            const pixels = paint.getImageData(0, 0, cover.width, cover.height).data;
+            let cleared = 0;
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] === 0) cleared++;
+            }
+            if (cleared > pixels.length / 8) cover.classList.add("done");
+        }
+
+        cover.addEventListener("pointerdown", event => {
+            cover.setPointerCapture(event.pointerId);
+            scratch(event);
+        });
+        cover.addEventListener("pointermove", event => {
+            if (cover.hasPointerCapture(event.pointerId)) scratch(event);
+        });
+        cover.addEventListener("pointerup", checkProgress);
+        cover.addEventListener("keydown", event => {
+            if (event.key === "Enter") cover.classList.add("done");
+        });
+
+        candles.forEach(candle => candle.addEventListener("click", () => {
+            if (candle.classList.contains("out")) return;
+            candle.classList.add("out");
+            if (document.querySelectorAll(".candle.out").length === candles.length) {
+                document.getElementById("hint").textContent = "Your wish is on its way! 🎉";
+                burst();
+            }
+        }));
+    </script>
+</body>
+</html>
